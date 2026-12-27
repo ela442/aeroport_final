@@ -1,0 +1,39 @@
+# Makefile.simple — compilation du GABARIT DE DESIGN sans autotools (plan B si ./autogen.sh pose probleme)
+#
+#   make -f Makefile.simple          compile ./src/carthage
+#   make -f Makefile.simple clean
+#
+# Lancer depuis la racine du projet :  ./src/carthage     (aucun fichier de donnees necessaire)
+
+CC      = gcc
+CFLAGS  = -Wall -g $(shell pkg-config --cflags gtk+-2.0)
+LIBS    = $(shell pkg-config --libs gtk+-2.0) -lm
+
+SRC = src/main.c src/support.c src/interface.c src/callbacks.c \
+      src/ui_theme.c src/ui_anim.c src/ui_shell.c \
+      src/connexion.c src/gabarit.c src/aeroport.c
+
+OBJ = $(SRC:.c=.o)
+
+src/carthage: $(OBJ)
+	$(CC) -o $@ $(OBJ) $(LIBS)
+
+src/%.o: src/%.c src/*.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	rm -f src/*.o src/carthage
+
+.PHONY: clean
+
+.PHONY: test-aeroport
+test-aeroport:
+	@set -e; dossier=$$(mktemp -d); \
+	trap 'rm -rf "$$dossier"' EXIT; \
+	$(CC) -std=c11 $(CFLAGS) -Wextra -Isrc tests/test_aeroport.c src/aeroport.c $(LIBS) -o "$$dossier/test"; \
+	echo '21 are ela tunis tunis 123' > "$$dossier/original.txt"; \
+	cp "$$dossier/original.txt" "$$dossier/aeroports.txt"; \
+	(cd "$$dossier" && ./test > resultat.txt); \
+	diff -u tests/attendu.txt "$$dossier/resultat.txt"; \
+	cmp "$$dossier/original.txt" "$$dossier/aeroports.txt"; \
+	echo 'Tests Aéroports réussis'

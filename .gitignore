@@ -1,0 +1,11 @@
+*.o
+*.tmp
+*.tar.gz
+/src/carthage
+.env
+
+*.o
+*.tmp
+*.tar.gz
+/src/carthage
+.env
