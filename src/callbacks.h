@@ -3,6 +3,18 @@
 
 #include <gtk/gtk.h>
 
+gboolean on_ae_onglet_affectation_press(GtkWidget *widget, GdkEventButton *event, gpointer data);
+gboolean on_ae_onglet_stats_press(GtkWidget *widget, GdkEventButton *event, gpointer data);
+void on_ae_stats_change(GtkWidget *widget, gpointer data);
+void on_ae_calculer_clicked(GtkButton *button, gpointer data);
+gboolean on_ae_onglet_charge_press(GtkWidget *widget, GdkEventButton *event, gpointer data);
+void on_ae_charge_change(GtkWidget *widget, gpointer data);
+void on_ae_calcul_charge_clicked(GtkButton *button, gpointer data);
+void on_ae_page_changed(GtkNotebook *livre, GtkNotebookPage *page, guint numero, gpointer data);
+void on_ae_affecter_clicked(GtkButton *button, gpointer data);
+
+void on_adm_page_changed(GtkNotebook *livre, GtkNotebookPage *page, guint numero, gpointer data);
+
 gboolean on_bascule_theme_button_press_event(GtkWidget *widget, GdkEventButton *event, gpointer user_data);
 
 gboolean on_icone_burger_button_press_event(GtkWidget *widget, GdkEventButton *event, gpointer user_data);
@@ -38,6 +50,8 @@ void on_gabarit_vider_clicked(GtkButton *button, gpointer user_data);
 void on_gabarit_supprimer_clicked(GtkButton *button, gpointer user_data);
 
 void on_gabarit_action_clicked(GtkButton *button, gpointer user_data);
+
+void on_ae_recherche_passager(GtkWidget *widget, gpointer data);
 
 void on_window_espace_destroy(GtkObject *object, gpointer user_data);
 

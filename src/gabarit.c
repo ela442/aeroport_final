@@ -21,7 +21,7 @@
 
 typedef struct {
     const char *p;                     /* préfixe des widgets du module           */
-    const char *colonnes[7];           /* en-têtes de la liste (admin)            */
+    const char *colonnes[8];           /* en-têtes de la liste (admin)            */
     const char *filtre_tous;           /* 1re ligne de la combo dynamique         */
     const char *filtre_combo;          /* nom Glade de la combo dynamique         */
     const char *exemples[6];           /* valeurs d'exemple de la combo dynamique */
@@ -37,7 +37,7 @@ static const Module MODULES[] = {
      {"Tunis-Carthage", "Monastir", "Djerba", NULL}, {"VOL", "DATE", "HORAIRE", "POSTE"}},
     {"av", {"IMMATRICULATION", "CONSTRUCTEUR", "MODÈLE", "CAPACITÉ", "ÉTAT", NULL}, "Tous les aéroports", "av_combo_f_aero",
      {"Tunis-Carthage", "Enfidha", "Sfax", NULL}, {NULL}},
-    {"ae", {"ID", "CODE", "NOM", "VILLE", "PAYS", "CAPACITÉ", "TYPE"}, "Tous les pays", "ae_combo_f_pays",
+    {"ae", {"ID", "CODE", "NOM", "VILLE", "PAYS", "CAPACITÉ", "TYPE", "STATUT"}, "Tous les pays", "ae_combo_f_pays",
      {NULL}, {NULL}},
 };
 #define NB_MODULES ((int) G_N_ELEMENTS(MODULES))
@@ -90,7 +90,7 @@ static void toast(GtkWidget *w, gboolean ok, const char *txt)
 
 static void liste_vide(GtkTreeView *tv, const char *const titres[], int n)
 {
-    GType types[7];
+    GType types[8];
     GtkListStore *st;
     int i;
     for (i = 0; i < n; i++) {
@@ -174,6 +174,7 @@ void gabarit_vider(GtkWidget *w)
         g_object_set_data(G_OBJECT(id), "id-original", NULL);
         gtk_editable_set_editable(GTK_EDITABLE(id), TRUE);
         gtk_label_set_text(GTK_LABEL(ui_w(fen_admin, "ae_stitre_fiche")), "Nouvel enregistrement");
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ui_w(fen_admin, "ae_check_ouvert")), TRUE);
         gtk_spin_button_set_value(GTK_SPIN_BUTTON(ui_w(fen_admin, "ae_spin_vols")), 40);
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ui_w(fen_admin, "ae_radio_national")), TRUE);
     }
@@ -227,7 +228,7 @@ static void recherche_ae(void)
     GtkListStore *liste = GTK_LIST_STORE(gtk_tree_view_get_model(vue));
     GtkComboBox *types = GTK_COMBO_BOX(ui_w(fen_admin, "ae_combo_f_type"));
     GtkComboBox *pays = GTK_COMBO_BOX(ui_w(fen_admin, "ae_combo_f_pays"));
-    const char *texte = gtk_entry_get_text(GTK_ENTRY(ui_w(fen_admin, "ae_entry_recherche")));
+    char *texte = gtk_editable_get_chars(GTK_EDITABLE(ui_w(fen_admin, "ae_entry_recherche")), 0, -1);
     char *type = NULL;
     char *pays_choisi = NULL;
     if (gtk_combo_box_get_active(types) > 0)
@@ -237,6 +238,7 @@ static void recherche_ae(void)
 
     compteur_ae(filtrer_aeroports("aeroports.txt", liste, texte, type, pays_choisi));
     g_free(type);
+    g_free(texte);
     g_free(pays_choisi);
 }
 
@@ -309,7 +311,8 @@ void gabarit_admin_ouvrir(void)
         "Flotte, disponibilité et maintenance — module 5",
         "Aéroports et charge journalière — module 6",
     };
-    static const char *ong[] = {"liste", "fiche"};
+    static const char *ong[] = {"liste", "fiche", "affectation", "stats", "charge"};
+    const char *titres_affectation[] = {"N° VOL", "DÉPART", "ARRIVÉE", "DATE"};
     int i, n;
 
     fen_admin = create_window_admin();
@@ -317,8 +320,8 @@ void gabarit_admin_ouvrir(void)
     shell_admin = shell_attacher(fen_admin, "adm", codes, sous, 6, "admin", "AD");
     for (i = 0; i < NB_MODULES; i++) {
         const Module *m = &MODULES[i];
-        onglets[i] = ui_onglets_attacher(fen_admin, m->p, ong, 2);
-        for (n = 0; n < 7 && m->colonnes[n]; n++) ;
+        onglets[i] = ui_onglets_attacher(fen_admin, m->p, ong, strcmp(m->p, "ae") == 0 ? 5 : 2);
+        for (n = 0; n < 8 && m->colonnes[n]; n++) ;
         liste_vide(GTK_TREE_VIEW(Wp(fen_admin, m->p, "table_liste")), m->colonnes, n);
 
         gtk_container_forall(GTK_CONTAINER(Wp(fen_admin, m->p, "hbox_cartes")), vider_champs, NULL); /* combos statiques sur la 1re ligne */
@@ -327,6 +330,8 @@ void gabarit_admin_ouvrir(void)
             gtk_combo_box_append_text(types, "Tous");
             gtk_combo_box_append_text(types, "National");
             gtk_combo_box_append_text(types, "International");
+            liste_vide(GTK_TREE_VIEW(ui_w(fen_admin, "ae_table_affectations")),
+                       titres_affectation, 4);
             actualiser_aeroports();
         }
         else {
@@ -353,12 +358,13 @@ void gabarit_admin_fermer(void)
 
 void gabarit_espace_ouvrir(const char *identifiant)
 {
-    static const char *codes[] = {"fi", "vo", "re", "pn"};
+    static const char *codes[] = {"fi", "vo", "re", "pn", "ae"};
     static const char *sous[] = {
         "Solde de points, niveau et avantages — module 1",
         "Recherche par ville de départ, destination ou date — module 2",
         "Consulter et modifier ses réservations — module 3",
         "Planning et auto-affectation du personnel — module 4",
+        "Rechercher un aéroport par ville ou par code IATA",
     };
     char ini[4];
     int i, n;
@@ -370,13 +376,16 @@ void gabarit_espace_ouvrir(const char *identifiant)
     if (identifiant[1] != '\0')
         ini[1] = g_ascii_toupper(identifiant[1]);
     ini[2] = '\0';
-    shell_espace = shell_attacher(fen_espace, "esp", codes, sous, 4, identifiant, ini);
+    shell_espace = shell_attacher(fen_espace, "esp", codes, sous, 5, identifiant, ini);
     for (i = 0; i < NB_MODULES; i++) {
         const Module *m = &MODULES[i];
         if (m->colonnes_espace[0] == NULL) continue;
         for (n = 0; n < 4 && m->colonnes_espace[n]; n++) ;
         liste_vide(GTK_TREE_VIEW(Wp(fen_espace, m->p, "table_eliste")), m->colonnes_espace, n);
     }
+    liste_vide(GTK_TREE_VIEW(ui_w(fen_espace, "ae_table_eliste")),
+               MODULES[indice_module("ae")].colonnes, 8);
+    ui_indice(ui_w(fen_espace, "ae_entry_erecherche"), "Ville ou code IATA");
     shell_montrer(shell_espace);
 }
 

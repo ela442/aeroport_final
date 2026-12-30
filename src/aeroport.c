@@ -71,6 +71,9 @@ int texte_aeroport_valide(char *s, int taille)
 
 int aeroport_valide(aeroport a)
 {
+    if (a.statut != 0 && a.statut != 1)
+        return 0;
+
     if (a.id == -1 || a.capacite < 0)
         return 0;
 
@@ -273,6 +276,19 @@ int lire_aeroport(FILE *f, aeroport *a, char *original)
         while (espace_aeroport(ligne[pos]) == 1)
             pos++;
 
+    }
+
+    /* Les anciens fichiers ne contiennent pas de statut. */
+    a->statut = 1;
+    if (ligne[pos] != '\0')
+    {
+        if (ligne[pos] != '0' && ligne[pos] != '1')
+            return -1;
+
+        a->statut = ligne[pos] - '0';
+        pos++;
+        while (espace_aeroport(ligne[pos]) == 1)
+            pos++;
         if (ligne[pos] != '\0')
             return -1;
     }
@@ -295,14 +311,14 @@ int ecrire_aeroport(FILE *f, aeroport a)
         strchr(a.ville, ' ') != NULL ||
         strchr(a.pays, ' ') != NULL)
     {
-        return fprintf(f, "%d\t%s\t%s\t%s\t%s\t%d\t%s\n",
+        return fprintf(f, "%d\t%s\t%s\t%s\t%s\t%d\t%s\t%d\n",
                        a.id, a.code, a.nom, a.ville,
-                       a.pays, a.capacite, a.type) > 0;
+                       a.pays, a.capacite, a.type, a.statut) > 0;
     }
 
-    return fprintf(f, "%d %s %s %s %s %d %s\n",
+    return fprintf(f, "%d %s %s %s %s %d %s %d\n",
                    a.id, a.code, a.nom, a.ville,
-                   a.pays, a.capacite, a.type) > 0;
+                   a.pays, a.capacite, a.type, a.statut) > 0;
 }
 
 int enregistrer_aeroport(char *fichier, int id,
@@ -536,6 +552,7 @@ void ajouter_ligne_aeroport(GtkListStore *liste,
                        4, a.pays,
                        5, capacite,
                        6, a.type,
+                       7, a.statut ? "Ouvert" : "Fermé",
                        -1);
 }
 
@@ -600,9 +617,9 @@ int rechercher_ville(char *fichier, char *ville,
         if (liste != NULL)
             ajouter_ligne_aeroport(liste, a);
         else
-            printf("%d %s %s %s %s %d %s\n",
+            printf("%d %s %s %s %s %d %s %s\n",
                    a.id, a.code, a.nom, a.ville,
-                   a.pays, a.capacite, a.type);
+                   a.pays, a.capacite, a.type, a.statut ? "Ouvert" : "Fermé");
 
         nombre++;
     }
@@ -723,117 +740,179 @@ int filtrer_aeroports(char *fichier, GtkListStore *liste,
     return gtk_tree_model_iter_n_children(modele, NULL);
 }
 
-int verifierAffectation(char *depart, char *arrivee)
+int date_affectation_valide(char *date)
 {
-    if (depart == NULL || arrivee == NULL)
+    int i, jour, mois, annee;
+
+    if (strlen(date) != 10 || date[2] != '/' || date[5] != '/')
         return 0;
 
-    if (strcmp(depart, arrivee) == 0)
-        return 0;
+    for (i = 0; i < 10; i++)
+        if (i != 2 && i != 5 && (date[i] < '0' || date[i] > '9'))
+            return 0;
+
+    jour = (date[0] - '0') * 10 + date[1] - '0';
+    mois = (date[3] - '0') * 10 + date[4] - '0';
+    annee = convertir_entier_aeroport(date + 6);
+    return g_date_valid_dmy(jour, mois, annee);
+}
+
+/* 1 : ligne valide, 0 : fin du fichier, -1 : erreur. */
+int lire_affectation(FILE *f, affectation_ae *v)
+{
+    char ligne[100];
+    int pos = 0;
+
+    if (fgets(ligne, sizeof ligne, f) == NULL)
+        return ferror(f) ? -1 : 0;
+
+    if (!lire_nombre_aeroport(ligne, &pos, &v->id_vol) || v->id_vol <= 0 ||
+        !separateur_aeroport(ligne, &pos, 0) ||
+        !lire_champ_aeroport(ligne, &pos, v->depart, 4, 0) ||
+        !separateur_aeroport(ligne, &pos, 0) ||
+        !lire_champ_aeroport(ligne, &pos, v->arrivee, 4, 0) ||
+        !separateur_aeroport(ligne, &pos, 0) ||
+        !lire_champ_aeroport(ligne, &pos, v->date, 11, 0))
+        return -1;
+
+    while (espace_aeroport(ligne[pos]))
+        pos++;
+
+    if (ligne[pos] != '\0' || strlen(ligne) == sizeof ligne - 1 ||
+        !date_affectation_valide(v->date) ||
+        !verifierAffectation(v->depart, v->arrivee))
+        return -1;
 
     return 1;
 }
 
-int affecter_aeroports(char *fichier, vol v)
+int verifierAffectation(char *depart, char *arrivee)
 {
-    aeroport depart;
-    aeroport arrivee;
-    vol x;
+    if (depart == NULL || arrivee == NULL ||
+        strlen(depart) != 3 || strlen(arrivee) != 3)
+        return 0;
 
+    return g_ascii_strcasecmp(depart, arrivee) != 0;
+}
+
+/* NULL signifie que tous les contrôles ont réussi. */
+char *erreur_affectation(char *fichier, affectation_ae v)
+{
+    aeroport depart, arrivee;
+    affectation_ae x;
     FILE *f;
+    int lecture;
 
-    if (texte_aeroport_valide(v.depart,
-                              sizeof(v.depart)) == 0)
-        return 0;
-
-    if (texte_aeroport_valide(v.arrivee,
-                              sizeof(v.arrivee)) == 0)
-        return 0;
-
-    if (texte_aeroport_valide(v.date,
-                              sizeof(v.date)) == 0 ||
-        strchr(v.date, ' ') != NULL)
-        return 0;
-
-    if (verifierAffectation(v.depart, v.arrivee) == 0)
-        return 0;
+    if (v.id_vol <= 0)
+        return "Saisissez un identifiant de vol positif.";
+    if (!texte_aeroport_valide(v.date, sizeof v.date) || !date_affectation_valide(v.date))
+        return "Date invalide. Utilisez le format JJ/MM/AAAA.";
+    if (!texte_aeroport_valide(v.depart, sizeof v.depart) ||
+        !texte_aeroport_valide(v.arrivee, sizeof v.arrivee) ||
+        !verifierAffectation(v.depart, v.arrivee))
+        return "Choisissez deux aéroports différents.";
 
     depart = chercher_code("aeroports.txt", v.depart);
-
     arrivee = chercher_code("aeroports.txt", v.arrivee);
-
     if (depart.id == -1 || arrivee.id == -1)
-        return 0;
+        return "Aéroport introuvable.";
+    if (!depart.statut || !arrivee.statut)
+        return "Un des aéroports est fermé.";
 
     f = fopen(fichier, "r");
-
+    if (f == NULL && errno != ENOENT)
+        return "Impossible de lire les affectations.";
     if (f != NULL)
     {
-        while (fscanf(f, "%d %3s %3s %10s",
-                      &x.id_vol, x.depart,
-                      x.arrivee, x.date) == 4)
+        while ((lecture = lire_affectation(f, &x)) == 1)
         {
             if (x.id_vol == v.id_vol)
             {
                 fclose(f);
-                return 0;
+                return "Ce vol est déjà affecté.";
             }
         }
-
         fclose(f);
+        if (lecture < 0)
+            return "Fichier des affectations invalide.";
     }
 
-    if (verifier_capacite(fichier, v.depart, v.date) == 0)
-        return 0;
-
-    if (verifier_capacite(fichier, v.arrivee, v.date) == 0)
-        return 0;
-
-    f = fopen(fichier, "a");
-
-    if (f != NULL)
-    {
-        int ok;
-
-        ok = fprintf(f, "%d %s %s %s\n",
-                     v.id_vol, v.depart,
-                     v.arrivee, v.date) > 0;
-
-        if (fclose(f) != 0)
-            return 0;
-
-        return ok;
-    }
-
-    return 0;
+    if (!verifier_capacite(fichier, v.depart, v.date))
+        return "Capacité journalière atteinte au départ.";
+    if (!verifier_capacite(fichier, v.arrivee, v.date))
+        return "Capacité journalière atteinte à l’arrivée.";
+    return NULL;
 }
 
-void statistiques_aeroport(char *fichier, char *code)
+int affecter_aeroports(char *fichier, affectation_ae v)
 {
-    vol v;
+    FILE *f;
+    int ok;
 
-    int nb_depart = 0;
-    int nb_arrivee = 0;
+    if (erreur_affectation(fichier, v) != NULL)
+        return 0;
 
+    f = fopen(fichier, "a+");
+    if (f == NULL)
+        return 0;
+
+    /* Séparer aussi une ancienne ligne sans retour final. */
+    int dernier = '\n';
+    int caractere;
+    rewind(f);
+    while ((caractere = fgetc(f)) != EOF)
+        dernier = caractere;
+
+    ok = !ferror(f);
+    if (ok && dernier != '\n')
+        ok = fprintf(f, "\n") > 0;
+    if (ok)
+        ok = fprintf(f, "%d %s %s %s\n", v.id_vol, v.depart, v.arrivee, v.date) > 0;
+    if (fclose(f) != 0)
+        return 0;
+    return ok;
+}
+
+/* Comparer les dates sous la forme AAAAMMJJ. Les deux bornes sont incluses. */
+int statistiques_periode_ae(char *fichier, char *code, int debut, int fin,
+                            int *departs, int *arrivees)
+{
+    affectation_ae v;
+    int lecture, date, jour, mois;
     FILE *f;
 
+    *departs = 0;
+    *arrivees = 0;
+    if (debut > fin)
+        return 0;
+
     f = fopen(fichier, "r");
+    if (f == NULL)
+        return errno == ENOENT;
 
-    if (f != NULL)
+    while ((lecture = lire_affectation(f, &v)) == 1)
     {
-        while (fscanf(f, "%d %3s %3s %10s",
-                      &v.id_vol, v.depart,
-                      v.arrivee, v.date) == 4)
+        jour = (v.date[0] - '0') * 10 + v.date[1] - '0';
+        mois = (v.date[3] - '0') * 10 + v.date[4] - '0';
+        date = convertir_entier_aeroport(v.date + 6) * 10000 + mois * 100 + jour;
+        if (date >= debut && date <= fin)
         {
-            if (strcmp(v.depart, code) == 0)
-                nb_depart++;
-
-            if (strcmp(v.arrivee, code) == 0)
-                nb_arrivee++;
+            if (g_ascii_strcasecmp(v.depart, code) == 0)
+                (*departs)++;
+            if (g_ascii_strcasecmp(v.arrivee, code) == 0)
+                (*arrivees)++;
         }
-
-        fclose(f);
     }
+    fclose(f);
+    return lecture == 0;
+}
+
+/* Conserver l'affichage console sur toute la période. */
+void statistiques_aeroport(char *fichier, char *code)
+{
+    int nb_depart, nb_arrivee;
+    if (!statistiques_periode_ae(fichier, code, 0, 99991231, &nb_depart, &nb_arrivee))
+        return;
 
     printf("Statistiques de l'aeroport %s\n", code);
 
@@ -846,7 +925,7 @@ void statistiques_aeroport(char *fichier, char *code)
 
 int compter_vols_jour(char *fichier, char *code, char *date)
 {
-    vol v;
+    affectation_ae v;
 
     int nb = 0;
 
@@ -854,24 +933,20 @@ int compter_vols_jour(char *fichier, char *code, char *date)
 
     f = fopen(fichier, "r");
 
-    if (f != NULL)
-    {
-        while (fscanf(f, "%d %3s %3s %10s",
-                      &v.id_vol, v.depart,
-                      v.arrivee, v.date) == 4)
-        {
-            if (strcmp(v.date, date) == 0)
-            {
-                if (strcmp(v.depart, code) == 0 ||
-                    strcmp(v.arrivee, code) == 0)
-                {
-                    nb++;
-                }
-            }
-        }
+    if (f == NULL)
+        return errno == ENOENT ? 0 : -1;
 
-        fclose(f);
+    int lecture;
+    while ((lecture = lire_affectation(f, &v)) == 1)
+    {
+        if (strcmp(v.date, date) == 0 &&
+            (g_ascii_strcasecmp(v.depart, code) == 0 ||
+             g_ascii_strcasecmp(v.arrivee, code) == 0))
+            nb++;
     }
+    fclose(f);
+    if (lecture < 0)
+        return -1;
 
     return nb;
 }
@@ -888,7 +963,7 @@ int verifier_capacite(char *fichier, char *code, char *date)
 
     nb = compter_vols_jour(fichier, code, date);
 
-    if (nb >= a.capacite)
+    if (nb < 0 || nb >= a.capacite)
         return 0;
 
     return 1;

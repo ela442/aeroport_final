@@ -927,6 +927,7 @@ static const Role ROLES[] = {
     {"surface",  "ca-sidebar",      R_NOM},
     {"ligne",    "ca-ligne",        R_NOM},      /* GtkEventBox de 1 px : filet  */
     {"table",    "ca-table",        R_NOM},      /* GtkTreeView                  */
+    {"check",    "ca-coche",        R_COCHE},
     {"coche",    "ca-coche",        R_COCHE},    /* GtkCheckButton / GtkRadioButton */
     {"radio",    "ca-coche",        R_COCHE},    /* Même style pour les noms ae_radio_* */
     {"jauge",    "ca-jauge",        R_JAUGE},    /* GtkProgressBar bordeaux      */

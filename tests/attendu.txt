@@ -1,7 +1,7 @@
-21 are ela tunis tunis 123 National
-22 TUN Tunis Carthage Tunis Tunisie 1 National
-23 CDG Charles de Gaulle Roissy en France France 2 International
-22 TUN Tunis Carthage Tunis Tunisie 1 National
+21 are ela tunis tunis 123 National Ouvert
+22 TUN Tunis Carthage Tunis Tunisie 1 National Ouvert
+23 CDG Charles de Gaulle Roissy en France France 2 International Ouvert
+22 TUN Tunis Carthage Tunis Tunisie 1 National Ouvert
 Statistiques de l'aeroport CDG
 Nombre de departs : 0
 Nombre d'arrivees : 1

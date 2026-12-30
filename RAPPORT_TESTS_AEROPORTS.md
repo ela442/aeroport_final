@@ -1,43 +1,61 @@
-# Vérification finale du module Aéroports
+# Module 6 Aéroports — Vérification du 30 décembre 2026
 
-20 décembre 2026 · C et GTK 2.24.32 · Carthage Airways
+Branche locale `amelioration-aeroports` · C, GTK 2.24.32, Glade 2 · Carthage Airways
 
-## Bilan
+## Conclusion
 
-La compilation complète et les tests fonctionnels sur données temporaires ont réussi. Le rendu graphique reste à valider sur un écran. Aucun autre module fonctionnel n’a été modifié.
+Compilation et suite métier réussies. Les cinq pages administrateur et la consultation passager ont été chargées dans Glade 2 et exercées avec GTK. Les contrôles portent sur le projet local. Le module métier Vols du camarade reste indisponible, ce qui limite la validation intermodules.
+
+## Méthode et protection des données
+
+- Reconstruction forcée de toutes les unités de `Makefile.simple`. La cible `test-aeroport` compile les essais, crée ses propres fichiers temporaires, compare la sortie à `tests/attendu.txt` et vérifie la conservation de la fiche initiale.
+- Pour les contrôles graphiques, des programmes temporaires ont piloté GTK sur écran, avec des copies des ressources et des données fictives. Quatre exécutions successives du binaire reconstruit ont utilisé le même dossier de test. Les autres parcours emploient les objets compilés du projet. Les clics, entrées et réponses aux dialogues ont été déclenchés par programme.
+- Les ouvertures dans Glade ont utilisé une copie du XML courant. Aucune génération automatique du C. L’empreinte SHA-256 du fichier personnel `aeroports.txt` est identique avant et après. Aucun fichier d’affectation personnel créé par les tests.
 
 ## Résultats
 
-| Contrôle | Résultat et méthode |
-|---|---|
-| Compilation | Reconstruction complète de src/carthage réussie. Les en-têtes GTK 2 émettent des avertissements de dépréciation. |
-| Ajout et validation | Le callback refuse un ID vide, négatif ou supérieur à G_MAXINT, un code alphanumérique, un nom blanc et une capacité de 2001. Les capacités 0 et 2000 passent. Un autre code avec un ID déjà utilisé est refusé. |
-| Affichage | Contrôle des sept colonnes du GtkListStore, de l’ordre, des chargements répétés et des anciennes lignes sans type. |
-| Modification | Sélection dans le TreeView, verrouillage de l’ID, présélection du type, changement de capacité et de type. Contrôle séparé du code, des accents et des champs composés. |
-| Suppression | Absence de sélection, Non et fermeture sans suppression. Oui supprime uniquement la ligne choisie. Les réponses du dialogue ont été simulées. |
-| Recherche | ID, code sans distinction de casse, ville partielle ou complète, plusieurs correspondances, absence de résultat. Comparaison du fichier octet par octet avant et après les recherches. |
-| Filtres | Valeurs des ComboBox de type et de pays, combinaison avec le texte et réinitialisation. |
-| Persistance | Trois exécutions successives d’un programme de test dans le même dossier temporaire. Ajout et modification, relecture et suppression, puis vérification de la disparition et du maintien de l’autre fiche. |
-| Glade 2 | Validation XML avec la DTD locale glade-2.0.dtd. Les 78 identifiants du module sont uniques et référencés en C. Les 10 signaux correspondent aux callbacks. |
-| Carthage Airways | Vérification des rôles de style du tableau, des champs, des boutons principaux, secondaires et de suppression dans le kit du projet. |
-| Jour et nuit | Contrôle des palettes, des couleurs d’accent et du remplacement des variables de style. Bascule jour, nuit, jour et initialisation directe en nuit testées sans appliquer les styles à un écran. |
+| Exigence | Résultat | Observation |
+|---|---|---|
+| Compilation | Réussi | Création de src/carthage et exécution de la suite métier. |
+| Ajout et affichage | Réussi | Fiche XYZ avec nom composé, huit colonnes, contrôle des doublons d’ID et de code sans distinction de casse. |
+| Modification et boutons | Réussi | XYZ passe de 40, International, Fermé à 17, National, Ouvert. Les valeurs sont relues depuis le fichier et restaurées dans la fiche. |
+| Suppression | Réussi | Annulation par Non, suppression par Oui, autre fiche conservée. |
+| Recherche administrateur | Réussi | ID, code, ville partielle, filtres type et pays, réinitialisation, absence de résultat et données inchangées. |
+| Anciennes données | Réussi | Six champs donnent National et Ouvert. Sept conservent le type et donnent Ouvert. Huit relisent le statut. Les noms composés et le pays « Zone 3 » restent lisibles. |
+| Passager | Réussi | Sur 82 fiches, TUNIS donne 2 résultats, cdg avec espaces en donne 1, inconnue en donne 0. Champ vide, 82 lignes. Clic et Entrée, statut Fermé, absence de commande d’écriture. |
+| Affectation | Réussi localement | Moins de deux aéroports ouverts désactive le bouton. Deux listes distinctes. Écriture et relecture de `42 TUN CDG 12/01/2028`. |
+| Refus d’affectation | Réussi | ID nul ou répété, date impossible, code absent, aéroport fermé, même code avec casse différente, aucune sélection, saturation au départ et à l’arrivée, fichier incorrect. Autre jour accepté avec ID inédit. |
+| Statistiques | Réussi | Du 31/12/2027 au 01/01/2028 inclus, TUN donne 2 départs et 1 arrivée, CDG donne 1 et 2. Même jour, période vide, dates inversées, février bissextile et fichier incorrect vérifiés. |
+| Charge | Réussi | Maximum, vols, reste vérifiés avec 3/2/1, 3/0/3, 2/2/0, 1/2/0 et 0/0/0. Alerte à la limite et dépassement de 1. |
+| Glade et C | Réussi | 156 identifiants ae_ administrateur et 9 passager uniques, associés dans interface.c. Les 25 et 2 signaux XML correspondants concordent avec les connexions C, les définitions et les prototypes. Les deux entrées de menu adm_nav_ae et esp_nav_ae ont aussi été contrôlées. |
+| Navigation et défilement | Réussi | À 900 × 550, déplacements horizontaux et verticaux de 296 et 192 pixels dans GTK, 248 et 202 dans Glade. Bouton Supprimer accessible. Retour à l’origine dans GTK. Sur 82 lignes passager, les deux axes ont été déplacés. |
+| Jour et Nuit | Réussi | Consultation passager, affectation, statistiques et charge exercées sous les deux thèmes. Navigation animée conservée. Aucune comparaison visuelle pixel par pixel. |
+| Persistance | Réussi | Quatre démarrages du binaire, décrits ci-dessous. |
+| Intégration Vols | Partielle | Structure affectation_ae et fichier affectations_aeroports.txt séparés. Pas de source métier Vols disponible pour confirmer l’existence du vol. |
 
-## Corrections
+## Persistance entre processus
 
-- Dans src/aeroport.c, l’unicité des codes à l’écriture et à l’affichage suit la même règle que la recherche. TUN et tun désignent le même code.
-- Le lecteur essaie d’abord les champs séparés par des tabulations. Le test avec le pays fictif « Zone 3 » reproduisait une confusion entre le chiffre final et la capacité.
-- Dans tests/test_aeroport.c, ajout des cas de régression correspondants et du doublon d’ID avec un code distinct.
+1. La copie contient une fiche ancienne ABC. Ajout de XYZ, ID 51, International, statut 0, capacité 40. Arrêt de la boucle GTK puis fin du processus.
+2. Nouvelle connexion, recherche de XYZ, vérification des choix enregistrés puis modification en National, statut 1, capacité 17. Fermeture.
+3. Nouvelle connexion, contrôle des valeurs restaurées, refus puis confirmation de suppression. Fermeture.
+4. Nouvelle connexion. XYZ introuvable et ABC toujours présente. Les affectations ont été relues en rouvrant leur onglet. Les quatre redémarrages portent sur les fiches aéroport.
 
-## Limites
+## Correction et limites
 
-Le serveur X est inaccessible et Xvfb est absent. Les widgets GTK 2 ont été instanciés hors écran dans un programme temporaire utilisant les callbacks du projet. GTK et Pango ont émis des diagnostics liés à l’absence d’écran. Les notifications, la navigation visuelle, les réponses du dialogue et l’application graphique des styles ont été simulées. Les assertions sur les valeurs et le fichier ont réussi. Le redémarrage complet de la fenêtre, le rendu des deux thèmes, les clics réels, les dimensions de la barre de filtres et l’ouverture interactive dans Glade 2 restent à vérifier.
+- Correction ciblée dans `src/gabarit.c`. Le filtre recevait un texte GTK en lecture seule via un paramètre modifiable, ce qui déclenchait un avertissement de compilation. La recherche récupère maintenant une copie avec `gtk_editable_get_chars` et la libère avec `g_free`. Les contrôles de filtrage ont été rejoués. Aucune réécriture métier à cette étape.
+- Les avertissements de dépréciation GTK 2 et gdk_pixbuf_unref, le module sonore canberra-gtk-module absent et les avertissements de Glade sur les anciens SpinButton persistent. Aucun arrêt provoqué pendant ces tests.
+- Les 32 fonctions de src/aeroport.c et les 43 fonctions de src/callbacks.c sont couvertes par le guide. Le métier utilise les contrôles numériques existants, sans atoi, sscanf, static, const ni size_t explicites dans src/aeroport.c. Les types et conventions du gabarit GTK restent en place.
+- L’ID numérique d’affectation est unique toutes dates confondues. À harmoniser avec les numéros alphanumériques du gabarit Vols et la date réelle du vol. Les autres modules complets ne sont pas présents pour un test d’intégration commun.
+- Les trajets référencent les codes IATA. Modifier un code ou supprimer une fiche ne met pas à jour les trajets historiques. Une règle commune de blocage ou de migration reste à décider avant intégration. La connexion est un gabarit de démonstration.
+- Les vérifications automatisées ne remplacent pas une revue visuelle de chaque animation, des textes et des tailles sur l’écran de soutenance.
 
 ## Reproduction
 
-Depuis la racine, la commande suivante reconstruit le programme et relance la suite permanente sur un dossier temporaire. Les contrôles supplémentaires de widgets et de palettes ont été exécutés séparément avec des programmes temporaires.
+Depuis la racine du dépôt, lancer les commandes suivantes.
 
-```sh
-make -B -f Makefile.simple src/carthage test-aeroport
+```bash
+make -B -f Makefile.simple
+make -f Makefile.simple test-aeroport
 ```
 
-L’empreinte SHA-256 du fichier personnel aeroports.txt est identique avant et après les essais. Les programmes de test n’ont écrit que dans des dossiers temporaires.
+La cible de test ne lance pas les programmes graphiques temporaires. Pour reproduire les parcours à la main, utiliser la copie de démonstration et les étapes du [guide oral](GUIDE_ORAL.md). Ne pas exécuter directement le binaire de tests dans le dossier des données personnelles.
